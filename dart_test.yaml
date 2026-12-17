@@ -1,0 +1,4 @@
+# `smoke` = poori screen khol kar dekhne wale tests (asal DB ke saath). Build ka gate inhein alag chalata hai
+# (fail ho to warning, build nahi rukta) jab tak ye pakke na ho jayein — .github/workflows/build.yml.
+tags:
+  smoke:

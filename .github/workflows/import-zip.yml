@@ -1,0 +1,92 @@
+name: Import zip
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+permissions:
+  contents: write
+  actions: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unzip into repo
+        id: unzip
+        run: |
+          shopt -s nullglob
+          did=0
+          for z in *.zip; do
+            # Kharab / adhoori zip: skip karo aur hata do, baqi zips ko na roke.
+            if ! unzip -tq "$z" >/dev/null 2>&1; then
+              echo "BAD ZIP, deleting: $z"
+              rm -f "$z"
+              continue
+            fi
+            rm -rf /tmp/x && mkdir /tmp/x
+            unzip -q "$z" -d /tmp/x
+            SRC=$(find /tmp/x -mindepth 1 -maxdepth 1 -type d | head -1)
+            [ -n "$SRC" ] || SRC=/tmp/x
+            rsync -a --exclude '.github' --exclude '.git' "$SRC"/ ./
+            # Zip ke saath `.import-delete.txt` ho to us mein likhi files repo se mitao (rsync khud nahi mitata).
+            # Hifazat: khali / # wali lines, '..', '/' se shuru, .github / .git chhor do.
+            if [ -f .import-delete.txt ]; then
+              while IFS= read -r f || [ -n "$f" ]; do
+                f="${f%$'\r'}"
+                case "$f" in ""|\#*|*..*|/*|.github*|.git/*|.git) continue ;; esac
+                if [ -e "$f" ]; then git rm -rq --ignore-unmatch -- "$f" || rm -rf -- "$f"; echo "deleted: $f"; fi
+              done < .import-delete.txt
+              rm -f .import-delete.txt
+            fi
+            rm -f "$z"
+            did=1
+          done
+          echo "did=$did" >> "$GITHUB_OUTPUT"
+          # pubspec.lock HAR import par (aur haath se "Run workflow" par) dobara banti hai aur saath commit hoti hai —
+          # Build ka lock check khud pass. Pehle sirf "is import mein pubspec.yaml badla" par banti thi, to jab
+          # package pichle import mein aaya aur lock tab na bani to Build "pubspec.lock is out of date" par rukta tha.
+          if [ "$did" = "1" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "lock=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: subosito/flutter-action@v2
+        if: steps.unzip.outputs.lock == '1'
+        with:
+          flutter-version: '3.47.x'
+          channel: 'stable'
+          cache: true
+      - name: Refresh pubspec.lock
+        if: steps.unzip.outputs.lock == '1'
+        run: |
+          flutter pub get
+          git diff --stat -- pubspec.lock || true
+      - name: Commit
+        id: commit
+        run: |
+          # GitHub ki apni Actions bot pehchaan (GITHUB_TOKEN wali). Pehle "bot@users.noreply.github.com" tha —
+          # "fatal error in commit_refs_rules" isi ke saath aaya (shayad wajah yahi).
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git commit -m "Import zip"; then echo "changed=1" >> "$GITHUB_OUTPUT"; else echo "nothing to commit"; fi
+          # Jis branch par zip aayi usi par push; GitHub ki aarzi ghalti par 3 dafa (15 / 30 sec ruk kar) dobara.
+          ok=0
+          for i in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" || true
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
+            echo "Push fail ($i) — dobara koshish..."; sleep $((i * 15))
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::Push nahi hua. pubspec.lock artifact 'pubspec-lock' se download kar ke khud upload karein."
+            exit 1
+          fi
+      - name: pubspec.lock bachao (push fail ho to haath se upload ke liye)
+        if: always() && steps.unzip.outputs.lock == '1'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pubspec-lock
+          path: pubspec.lock
+          if-no-files-found: ignore
+      - name: Trigger Build on updated code
+        if: steps.unzip.outputs.did == '1' || steps.commit.outputs.changed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref "$GITHUB_REF_NAME"

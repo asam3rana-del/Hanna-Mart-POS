@@ -1,0 +1,82 @@
+name: ah_developer_kiryana_store
+description: "Hanna Mart — supermarket POS (Android + Windows), Hanna POS (kiryana) ke code par."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+
+  # Local database (mirrors the Room/SQLite schema from Database.kt)
+  sqflite: ^2.3.3
+  path: ^1.9.0
+  path_provider: ^2.1.3
+  # Windows (desktop): sqflite wahan nahi chalta — FFI wala SQLite + sqlite3.dll bundle.
+  sqflite_common_ffi: ^2.3.3
+  sqlite3_flutter_libs: ^0.5.24
+
+  # Cloud sync (mirrors SyncApi.kt / SyncRepository.kt — Firestore backend)
+  firebase_core: ^3.1.0
+  cloud_firestore: ^5.0.1
+  cloud_functions: ^5.1.0     # Staff cloud login: callable `staffLogin` (opt-in)
+  firebase_app_check: ^0.3.0  # staffLogin enforceAppCheck (opt-in)
+  firebase_auth: ^5.1.0       # SyncApi: anonymous sign-in (Firestore rules request.auth != null)
+  connectivity_plus: ^6.0.3   # NetworkMonitor: internet wapas aane par sync trigger
+  # 0.5.x purane Flutter embedding (Registrar) par tha — Flutter 3.29+ par compile nahi hota.
+  # 0.9.x ka Android hissa AGP 9 + Flutter ke `android.builtInKotlin=false` par Kotlin compile hi nahi karta
+  # (GeneratedPluginRegistrant: cannot find symbol WorkmanagerPlugin) — fix 0.10.x mein (flutter_workmanager #721).
+  workmanager: ^0.10.6        # Android: band app par bhi 12 PM / 9 PM backup checkpoint (BackupCheckpointWorker)
+  workmanager_android: ^0.10.9
+  flutter_foreground_task: ^8.10.0  # Android: minimize/back ke baad bhi sync chalti rahe (SyncKeepAlive)
+
+  # Misc
+  intl: ^0.19.0
+  flutter_local_notifications: ^17.2.4  # roz ki due-reminder notification (DueAlertService)
+  shared_preferences: ^2.2.3
+  local_auth: ^2.3.0   # fingerprint (AppLock / Login / Manage Users)
+  crypto: ^3.0.3
+  uuid: ^4.4.0
+  url_launcher: ^6.3.0  # Party screen: Call (tel:)
+
+  # Phase 11 — Backup / Export (Kotlin: BackupCrypto, BackupPasswordStore, BackupExportActivity)
+  cryptography: ^2.7.0            # AES-256-GCM + PBKDF2 (IBB1 format, Android jaisa)
+  flutter_secure_storage: ^9.2.2  # backup password (Android Keystore / iOS Keychain)
+  share_plus: ^10.0.0             # backup / PDF / CSV share
+  file_picker: ^8.1.2             # restore: file chunna
+  archive: ^3.6.1                 # restore: .zip import (zip ke andar .ibbackup / .db)
+  pdf: ^3.11.1                    # PDF report
+  printing: ^5.13.1               # PDF print / preview
+  open_filex: ^4.5.0              # PDF / CSV kholna
+
+  # Phase 12 — Print & Scan (Kotlin: PrinterHelper, BillPreviewActivity, BillScanActivity)
+  print_bluetooth_thermal: ^1.1.4          # 58/80mm Bluetooth ESC/POS printer
+  permission_handler: ^11.3.1              # Android 12+ Bluetooth permission
+  image_picker: ^1.1.2                     # Party photo: camera / gallery
+  # Bill Scan (google_mlkit_text_recognition OCR) hata diya — APK chhota (ML Kit model + native libs).
+  # Camera se barcode scan (Sale / Purchase / Item). Android par "unbundled" model (Google Play services se) —
+  # APK mein ML model nahi aata (tools/android_fix.sh: dev.steenbakker.mobile_scanner.useUnbundled=true).
+  mobile_scanner: ^7.0.1
+
+  # Phase 6 — Parties: contact picker (Kotlin PartyActivity.openContactPicker)
+  flutter_contacts: ^1.1.9+2               # phone field ka contact picker
+  speech_to_text: ^7.5.0                   # awaz se item search / add (Sale, Purchase, Products) — services/voice_input.dart
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/
+    - assets/images/
+  fonts:
+    # Urdu: PDF (lib/utils/pdf_urdu.dart) aur bill print (receipt_renderer.dart) dono isi se likhte hain.
+    - family: NotoNastaliqUrdu
+      fonts:
+        - asset: assets/fonts/NotoNastaliqUrdu-Regular.ttf
