@@ -6,7 +6,7 @@ class LicenseConfig {
 
   /// Ed25519 PUBLIC key (base64). Is ka private jora sirf Hanna Solutions ke paas (GitHub secret
   /// HANNA_LICENSE_PRIVATE_KEY). Badla to purani saari keys bekaar ho jati hain.
-  static const String publicKeyB64 = 'BSQq1I5yF34ua1m2luBy0TN6x+qH3rNO9S/1df5tn/s=';
+  static const String publicKeyB64 = 'ojRA6CPdq9RCBsEGklfAkYg/kLmPozTWoEdwLx1eIXc=';
 
   /// Naye install par muft din.
   static const int trialDays = 7;
