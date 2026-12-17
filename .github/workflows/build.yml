@@ -96,6 +96,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
+          retention-days: 3
           name: pubspec-lock
           path: pubspec.lock
           if-no-files-found: warn
@@ -262,7 +263,9 @@ jobs:
       - run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }} --dart-define=APP_BUILD=${{ github.run_number }}
 
       - uses: actions/upload-artifact@v7
+        continue-on-error: true  # account ki artifact jagah bhar jaye to build fail na ho (APK Release par bhi hai)
         with:
+          retention-days: 3
           name: ios-build
           path: build/ios/iphoneos/Runner.app
 
@@ -271,6 +274,8 @@ jobs:
     needs: analyze-test
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: write  # APK / Setup GitHub Release par
     steps:
       - uses: actions/checkout@v5
 
@@ -343,8 +348,20 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+      # APK GitHub Release par bhi (Releases artifact storage ki had mein nahi aatin) — repo > Releases se download.
+      - name: APK Release par
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk "Hanna-Mart-${{ github.run_number }}.apk"
+          gh release create "mart-apk-${{ github.run_number }}" "Hanna-Mart-${{ github.run_number }}.apk" \
+            -R "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+            --title "Hanna Mart — build ${{ github.run_number }}" --notes "Android APK (build ${{ github.run_number }})."
+
       - uses: actions/upload-artifact@v7
+        continue-on-error: true  # account ki artifact jagah bhar jaye to build fail na ho (APK Release par bhi hai)
         with:
+          retention-days: 3
           name: android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
@@ -355,7 +372,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
       - uses: actions/upload-artifact@v7
+        continue-on-error: true  # account ki artifact jagah bhar jaye to build fail na ho (APK Release par bhi hai)
         with:
+          retention-days: 3
           name: android-aab
           path: build/app/outputs/bundle/release/app-release.aab
 
@@ -369,6 +388,8 @@ jobs:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows || inputs.publish_update }}
     runs-on: windows-2022
     timeout-minutes: 40
+    permissions:
+      contents: write  # APK / Setup GitHub Release par
     steps:
       - uses: actions/checkout@v5
 
@@ -557,8 +578,21 @@ jobs:
           Get-ChildItem $out
           Get-Content (Join-Path $out 'sha256.txt')
 
+      - name: Setup Release par
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="mart-apk-${{ github.run_number }}"
+          gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create "$tag" -R "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+              --title "Hanna Mart — build ${{ github.run_number }}" --notes "Build ${{ github.run_number }}."
+          gh release upload "$tag" installer_out/Hanna-Mart-Setup.exe -R "${{ github.repository }}" --clobber
+
       - uses: actions/upload-artifact@v7
+        continue-on-error: true  # account ki artifact jagah bhar jaye to build fail na ho (APK Release par bhi hai)
         with:
+          retention-days: 3
           name: windows-build
           path: |
             AH-Kiryana-Store-windows.zip
@@ -566,7 +600,9 @@ jobs:
 
       # publish-update job ke liye (Setup + sha256).
       - uses: actions/upload-artifact@v7
+        continue-on-error: true  # account ki artifact jagah bhar jaye to build fail na ho (APK Release par bhi hai)
         with:
+          retention-days: 3
           name: windows-installer
           path: |
             installer_out/Hanna-Mart-Setup.exe
