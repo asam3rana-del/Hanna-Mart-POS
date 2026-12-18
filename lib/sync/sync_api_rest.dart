@@ -56,7 +56,8 @@ class RestSyncApi implements SyncBackend, SyncHeartbeat {
       );
       return false;
     }
-    final cfg = await CloudConfigStore.get();
+    // WiFi (LAN) mode: Firebase project ki zaroorat nahi — main PC ka server.
+    final cfg = _fs.isLan ? const CloudConfig(projectId: 'lan', apiKey: 'lan', appId: 'lan') : await CloudConfigStore.get();
     if (cfg == null) {
       connectIssue = Loc.t(
         'Firebase project is not set — open Settings > Cloud Sync Setup and enter the Firebase project details.',

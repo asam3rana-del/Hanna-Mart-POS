@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../db/app_database.dart';
 import '../services/demo_mode.dart';
 import 'clock_check.dart';
+import '../lan/lan_config.dart';
 import 'cloud_config_store.dart';
 import 'sync_queue_dao.dart';
 import 'sync_types.dart';
@@ -107,7 +108,8 @@ class SyncRepository {
       return const SyncResult(pushedCount: 0, failedCount: 0, pulledOk: false, error: DemoMode.syncBlockedMessage);
     }
     // Kotlin FIX (multi-tenant): koi Firebase project hi nahi => saaf batao, chupke na chalo.
-    if (!await isCloudReady()) {
+    // WiFi (LAN) mode: dukaan ka main PC server hai — Firebase project zaroori nahi.
+    if (!LanConfig.isClient && !await isCloudReady()) {
       return SyncResult(
         pushedCount: 0,
         failedCount: 0,

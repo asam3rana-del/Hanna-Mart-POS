@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../services/session.dart';
 import '../theme/theme_manager.dart';
 import '../utils/loc.dart';
+import '../lan/lan_config.dart';
+import '../lan/lan_screen.dart';
 import 'category_report_screen.dart';
 import 'counter_screen.dart';
 import 'loyalty_screen.dart';
@@ -91,6 +93,19 @@ class _MartHubScreenState extends State<MartHubScreen> {
         if (am)
           _tile(p, Icons.pie_chart_outline_rounded, p.flatPinkBg, p.flatPinkFg, Loc.t('Category Sale & Profit', 'کیٹیگری سیل اور منافع'),
               Loc.t('Which department sells and earns most', 'کون سا شعبہ زیادہ بیچتا اور کماتا ہے'), const CategoryReportScreen()),
+        if (admin)
+          _tile(
+              p,
+              Icons.wifi_tethering,
+              p.flatBlueBg,
+              p.flatBlueFg,
+              Loc.t('WiFi Server (counters)', 'WiFi سرور (کاؤنٹر)'),
+              LanConfig.mode == 'server'
+                  ? Loc.t('This PC is the main server', 'یہ PC مین سرور ہے')
+                  : LanConfig.mode == 'client'
+                      ? Loc.t('Counter — synced over WiFi', 'کاؤنٹر — WiFi پر سنک')
+                      : Loc.t('Counters sync over shop WiFi, even without internet', 'کاؤنٹر دکان کے WiFi پر سنک، انٹرنیٹ کے بغیر بھی'),
+              const LanScreen()),
         if (admin)
           _tile(p, Icons.tune_rounded, p.flatCoralBg, p.flatCoralFg, Loc.t('Mart Settings', 'مارٹ سیٹنگز'),
               Loc.t('Fast scan, scale barcode format', 'تیز اسکین، کانٹے کے بارکوڈ کی ترتیب'), const MartSettingsScreen()),

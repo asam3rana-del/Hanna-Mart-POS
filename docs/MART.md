@@ -26,3 +26,22 @@ Tests: `test/mart_test.dart`, `test/mart_db_test.dart`, smoke: `test/smoke/scree
 
 Naye repo mein pehli dafa: Settings > Secrets mein `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD` (aur update publish ke liye
 jo token Hanna POS repo mein hai) daalein — warna APK sign nahi hoga.
+
+## WiFi Server (counters dukaan ke WiFi par)
+
+Mart Tools > **WiFi Server** (admin). Ek PC "main server", baqi counters isi se sync — internet ke baghair bhi.
+
+1. Main PC (jo sara din on rahe): Branch Code set ho > **Make this PC the main server**. Windows "Allow access" poochhe to Allow.
+   Screen par **Server IP** aur **Password** aate hain.
+2. Har counter (PC ya phone, usi WiFi par): **Find server on this WiFi** (ya IP likhein) + Password > **Connect**.
+   Counter ko Firebase / Device ID approval nahi chahiye; Branch Code server se khud aata hai.
+3. Counters har 20 second sync karte hain (naya bill / stock foran doosre counter par).
+4. Main PC par internet ho aur Cloud Sync Setup bhi ho to **Relay** har minute sab kuch cloud par bhejta hai aur cloud par
+   kisi aur ne (malik ka phone) badla ho to wapas le aata hai. Internet na ho to baad mein.
+
+Kaise: main PC Firestore REST ka chhota sa hissa khud chalata hai (`lib/lan/lan_server.dart`, data `hanna_lan_store.db`).
+Counters ka sync code wahi `RestSyncApi` / `FirestoreRest` hai, bas pata `http://<main PC>:8787`. Is liye stock increment,
+last-write-wins, tombstone sab cloud jaisa. Tests: `test/lan_sync_test.dart` (do counters + nakli cloud).
+
+Hadd: main PC band ho to counters apna kaam save karte rehte hain aur PC on hote hi mila dete hain. Cloud aur WiFi dono par
+ek hi cheez ek saath badli ho to jis ka waqt (updatedAt) naya wo rehta hai.

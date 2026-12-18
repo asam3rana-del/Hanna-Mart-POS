@@ -190,6 +190,10 @@ else
 fi
 grep -q 'android:allowBackup="false"' "$MANIFEST" || { echo "ERROR: allowBackup=false not applied"; exit 1; }
 
+# --- Hanna Mart WiFi server: counter dukaan ke main PC se saada http (LAN, 192.168.x.x) par baat karta hai. ---
+grep -q 'android:usesCleartextTraffic' "$MANIFEST" || sed -i '0,/<application/s//<application android:usesCleartextTraffic="true"/' "$MANIFEST"
+grep -q 'android:usesCleartextTraffic="true"' "$MANIFEST" || { echo "ERROR: usesCleartextTraffic not applied"; exit 1; }
+
 # --- Fingerprint (local_auth) Android requirements. Inke bina BiometricPrompt khulta hi nahi aur
 # authenticate() PlatformException (no_fragment_activity) deta hai => hamesha "Fingerprint not verified". ---
 # 1) USE_BIOMETRIC permission

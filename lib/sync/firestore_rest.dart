@@ -5,7 +5,10 @@ import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../lan/lan_config.dart';
+import '../lan/lan_discovery.dart';
 import 'cloud_config_store.dart';
+import 'device_tag.dart';
 
 /// PC (Windows) ka Firebase — Firebase ke C++ SDK ke BAGHAIR, seedha Google ke REST API se.
 ///
@@ -188,7 +191,10 @@ class RestDoc {
 
   /// Server ka `updateTime` (RFC3339) — transaction precondition ke liye. Na ho to null.
   final String? updateTime;
-  const RestDoc(this.id, this.exists, this._data, [this.updateTime]);
+
+  /// REST ki asal shakal mein fields (WiFi Relay inhein bina badle aage bhejta hai).
+  final Map<String, Object?>? rawFields;
+  const RestDoc(this.id, this.exists, this._data, [this.updateTime, this.rawFields]);
 
   /// SDK `DocumentSnapshot.data()` jaisa (na ho to null).
   Map<String, Object?>? data() => _data;
@@ -197,7 +203,8 @@ class RestDoc {
     final name = json['name']?.toString() ?? '';
     final id = Uri.decodeComponent(name.split('/').last);
     final f = json['fields'];
-    return RestDoc(id, true, f is Map ? decodeFields(f) : <String, Object?>{}, json['updateTime']?.toString());
+    return RestDoc(id, true, f is Map ? decodeFields(f) : <String, Object?>{}, json['updateTime']?.toString(),
+        f is Map ? Map<String, Object?>.from(f) : <String, Object?>{});
   }
 }
 
@@ -261,8 +268,24 @@ class RestFilter {
 
 /// PC ka Firestore + anonymous Auth client (REST). Ek project (Cloud Sync Setup) ke liye.
 class FirestoreRest {
-  FirestoreRest._();
-  static final FirestoreRest instance = FirestoreRest._();
+  FirestoreRest._(this._forceCloud);
+
+  /// App ka sync: WiFi (LAN) mode mein dukaan ka main PC, warna cloud.
+  static final FirestoreRest instance = FirestoreRest._(false);
+
+  /// Hamesha cloud (main PC ka Relay — WiFi server ka data cloud tak).
+  static final FirestoreRest cloud = FirestoreRest._(true);
+
+  final bool _forceCloud;
+
+  /// Tests: "cloud" ki jagah ek doosra LAN server (Relay ka test) — base URL + token. Production mein null.
+  static String? testCloudBase;
+  static String testCloudToken = '';
+  bool get _testCloud => !isLan && testCloudBase != null;
+
+  /// Is waqt WiFi server se baat? ([LanConfig] — Settings > WiFi Server).
+  bool get isLan => !_forceCloud && LanConfig.isClient;
+  static const lanProject = 'lan';
 
   static const Duration requestTimeout = Duration(seconds: 30);
 
@@ -283,6 +306,8 @@ class FirestoreRest {
   // -------------------------------------------------------------- config
 
   Future<CloudConfig> _config() async {
+    if (isLan) return const CloudConfig(projectId: lanProject, apiKey: 'lan', appId: 'lan');
+    if (_testCloud) return const CloudConfig(projectId: 'testcloud', apiKey: 'x', appId: 'x');
     final c = await CloudConfigStore.get();
     if (c == null || c.projectId.trim().isEmpty || c.apiKey.trim().isEmpty) {
       throw const RestFirebaseException('no-project', 'Firebase project is not set (Cloud Sync Setup)');
@@ -290,8 +315,11 @@ class FirestoreRest {
     return c;
   }
 
-  String _base(String projectId) =>
-      'https://firestore.googleapis.com/v1/projects/${Uri.encodeComponent(projectId)}/databases/(default)/documents';
+  String _base(String projectId) => _testCloud
+      ? '$testCloudBase/v1/projects/${Uri.encodeComponent(projectId)}/databases/(default)/documents'
+      : isLan
+      ? '${LanConfig.baseUrl}/v1/projects/${Uri.encodeComponent(projectId)}/databases/(default)/documents'
+      : 'https://firestore.googleapis.com/v1/projects/${Uri.encodeComponent(projectId)}/databases/(default)/documents';
 
   String docName(String projectId, String collection, String docId) =>
       'projects/$projectId/databases/(default)/documents/$collection/$docId';
@@ -302,6 +330,7 @@ class FirestoreRest {
 
   /// Is PC ki Device ID (anonymous UID) — pehli kamyab sign-in se pehle null. Kabhi naya sign-in nahi.
   Future<String?> currentUid() async {
+    if (isLan) return 'lan-${DeviceTag.current}';
     try {
       final c = await CloudConfigStore.get();
       if (c == null) return null;
@@ -318,6 +347,9 @@ class FirestoreRest {
   /// sign-up karte the — do alag anonymous users ban jate, PC ek ki ID dikhata aur doosre se likhta
   /// (branch_members mein ID daalne ke baad bhi "permission denied").
   Future<String> idToken({bool forceRefresh = false}) {
+    // WiFi server: password hi token (Google sign-in nahi).
+    if (isLan) return Future.value(LanConfig.key);
+    if (_testCloud) return Future.value(testCloudToken);
     // 401 ke baad: purana token yaad se nikal do, taake chalti (ya agli) call naya token laye.
     if (forceRefresh) _idTokenExpiresAt = 0;
     final running = _inflight;
@@ -396,7 +428,7 @@ class FirestoreRest {
     var token = auth ? await idToken() : null;
     for (var attempt = 0;; attempt++) {
       final res = await _raw(method, uri, body: body, contentType: 'application/json', token: token);
-      if (res.status == 401 && auth && attempt == 0) {
+      if (res.status == 401 && auth && attempt == 0 && !isLan) {
         token = await idToken(forceRefresh: true);
         continue;
       }
@@ -448,6 +480,10 @@ class FirestoreRest {
       throw const RestFirebaseException('deadline-exceeded', 'Request timed out (slow / no internet)');
     } on SocketException catch (e) {
       _resetClient();
+      if (isLan) {
+        unawaited(LanDiscovery.refreshHostIfMoved()); // router ne PC ko naya IP diya ho
+        throw RestFirebaseException('unavailable', 'WiFi server (main PC ${LanConfig.host}) not reachable: ${e.message}');
+      }
       throw RestFirebaseException('unavailable', 'No internet: ${e.message}');
     } on HandshakeException catch (e) {
       _resetClient();

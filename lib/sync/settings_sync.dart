@@ -7,6 +7,7 @@ import '../db/app_database.dart';
 import '../db/maintenance_sync.dart';
 import '../db/party_repository.dart';
 import '../utils/loc.dart';
+import '../lan/lan_config.dart';
 import 'branch_config_store.dart';
 import 'cloud_config_store.dart';
 import 'firestore_rest.dart';
@@ -206,7 +207,7 @@ class SettingsSync {
   // ---- status
 
   static Future<SyncStatus> status() async => computeSyncStatus(
-        cloudConfigured: await cloudConfigured(),
+        cloudConfigured: LanConfig.isClient || await cloudConfigured(), // WiFi mode: main PC hi 'cloud'
         branchConfigured: BranchConfigStore.isConfigured(),
         online: await isOnline(),
       );
@@ -359,6 +360,7 @@ class SettingsSync {
   /// PC (Windows): REST wali anonymous UID — abhi tak sign-in na hua ho to (project set ho to) yahin sign-in,
   /// taake Cloud Sync Setup kholte hi Device ID nazar aa jaye (branch_members mein daalne ke liye).
   static Future<String?> deviceId() async {
+    if (LanConfig.isClient) return RestSyncApi.instance.currentUid();
     if (!Platform.isWindows) return SyncApi.instance.currentUid();
     final have = await RestSyncApi.instance.currentUid();
     if (have != null) return have;
@@ -386,7 +388,8 @@ class SettingsSync {
 void installSyncWiring() {
   // PC (Windows): Firebase ka C++ SDK sync mein app gira deta tha — wahan REST backend (koi native code nahi).
   // (if/else: dono SyncBackend + SyncHeartbeat hain, ternary ka type Object ban jata tha)
-  if (Platform.isWindows) {
+  // WiFi (LAN) mode: har device (phone bhi) REST se dukaan ke main PC ke server tak.
+  if (Platform.isWindows || LanConfig.isClient) {
     SyncRepository.backend = RestSyncApi.instance;
   } else {
     SyncRepository.backend = SyncApi.instance;

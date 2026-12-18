@@ -35,6 +35,7 @@ import 'package:ah_developer_kiryana_store/screens/expiry_claim_screen.dart';
 import 'package:ah_developer_kiryana_store/screens/label_print_screen.dart';
 import 'package:ah_developer_kiryana_store/screens/purchase_screen.dart';
 import 'package:ah_developer_kiryana_store/screens/sale_screen.dart';
+import 'package:ah_developer_kiryana_store/lan/lan_screen.dart';
 import 'package:ah_developer_kiryana_store/mart/category_report_screen.dart';
 import 'package:ah_developer_kiryana_store/mart/counter_screen.dart';
 import 'package:ah_developer_kiryana_store/mart/loyalty_screen.dart';
@@ -191,4 +192,5 @@ void main() {
   testWidgets('Category report', (t) => openScreen(t, const CategoryReportScreen()));
   testWidgets('Scale items', (t) => openScreen(t, const ScaleItemsScreen()));
   testWidgets('Premium: Counter & Shift', (t) => openScreen(t, const CounterScreen(), premium: true));
+  testWidgets('WiFi Server', (t) => openScreen(t, const LanScreen()));
 }

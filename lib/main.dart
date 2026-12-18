@@ -26,6 +26,8 @@ import 'services/session.dart';
 import 'sync/branch_config_store.dart';
 import 'sync/device_tag.dart';
 import 'sync/network_monitor.dart';
+import 'lan/lan_boot.dart';
+import 'lan/lan_config.dart';
 import 'sync/settings_sync.dart';
 import 'sync/sync_keepalive.dart';
 import 'sync/sync_worker.dart';
@@ -48,6 +50,7 @@ void main() async {
     // PosApplication.onCreate() ka pehla kaam: DeviceTag / BranchConfigStore (IDs mein zaroorat).
     await DeviceTag.init();
     await BranchConfigStore.init();
+    await LanConfig.init(); // WiFi (LAN) sync: main PC server / counter / band
     await Loc.load();
     await ThemeManager.load();
     await DashboardPrefs.load(); // Dashboard par raqam chhupi (tap se dikhe)
@@ -72,6 +75,8 @@ void main() async {
   // Phase 10 ka aakhri jor: SyncRepository.backend = SyncApi, afterApply = mergeOwnDuplicateExpenses,
   // SyncQueueHelper.onQueued = SyncWorker.triggerNow (Kotlin `SyncQueueHelper.trigger`).
   installSyncWiring();
+  // WiFi server (sirf main PC par): counters isi se sync; internet ho to Relay cloud tak.
+  unawaited(LanBoot.startIfServer());
   NetworkMonitor.onOnline = () => SyncWorker.instance.triggerNow();
   try {
     await NetworkMonitor.register();

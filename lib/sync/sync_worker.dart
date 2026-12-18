@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 
+import '../lan/lan_config.dart';
+
 import 'sync_repository.dart';
 
 /// Ek sync run ka natija — Kotlin `Result.success/failure(workDataOf(KEY_SUMMARY ...))`.
@@ -82,9 +84,21 @@ class SyncWorker {
 
   /// main() mein ek baar (Kotlin `schedulePeriodic`, `ExistingPeriodicWorkPolicy.KEEP`): dobara
   /// bulane par duplicate ya restart nahi hota.
+  /// WiFi (LAN) mode: dukaan ke andar server hai, reads ka kharch nahi — har 20 sec (doosre counter ka bill /
+  /// stock jaldi aaye; kuch na badla ho to heartbeat check bas).
+  static const Duration lanInterval = Duration(seconds: 20);
+
+  Duration get _interval => LanConfig.isClient ? lanInterval : periodicInterval;
+
+  /// WiFi mode badla: naye waqfe se timer.
+  void reschedule() {
+    _timer?.cancel();
+    _timer = Timer.periodic(_interval, (_) => triggerNow());
+  }
+
   void schedulePeriodic() {
     if (_timer != null) return;
-    _timer = Timer.periodic(periodicInterval, (_) => triggerNow());
+    _timer = Timer.periodic(_interval, (_) => triggerNow());
     _hook = _LifecycleHook(_onResumed, _onPaused);
     WidgetsBinding.instance.addObserver(_hook!);
   }
