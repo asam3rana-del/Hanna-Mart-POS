@@ -354,9 +354,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk "Hanna-Mart-${{ github.run_number }}.apk"
-          gh release create "mart-apk-${{ github.run_number }}" "Hanna-Mart-${{ github.run_number }}.apk" \
-            -R "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
-            --title "Hanna Mart — build ${{ github.run_number }}" --notes "Android APK (build ${{ github.run_number }})."
+          tag="mart-apk-${{ github.run_number }}"
+          # Windows job ne pehle bana diya ho to wahi Release (dono jobs saath chalti hain).
+          gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create "$tag" -R "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+              --title "Hanna Mart — build ${{ github.run_number }}" --notes "Build ${{ github.run_number }}." || true
+          gh release upload "$tag" "Hanna-Mart-${{ github.run_number }}.apk" -R "${{ github.repository }}" --clobber
 
       - uses: actions/upload-artifact@v7
         continue-on-error: true  # account ki artifact jagah bhar jaye to build fail na ho (APK Release par bhi hai)
@@ -586,7 +589,7 @@ jobs:
           tag="mart-apk-${{ github.run_number }}"
           gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$tag" -R "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
-              --title "Hanna Mart — build ${{ github.run_number }}" --notes "Build ${{ github.run_number }}."
+              --title "Hanna Mart — build ${{ github.run_number }}" --notes "Build ${{ github.run_number }}." || true
           gh release upload "$tag" installer_out/Hanna-Mart-Setup.exe -R "${{ github.repository }}" --clobber
 
       - uses: actions/upload-artifact@v7
